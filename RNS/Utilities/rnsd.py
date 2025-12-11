@@ -54,7 +54,8 @@ def program_setup(configdir, verbosity = 0, quietness = 0, service = False, inte
         # if RNS.Reticulum.get_instance().shared_instance_interface:
         #     RNS.Reticulum.get_instance().shared_instance_interface.server.daemon_threads = True
         RNS.log("Started rnsd version {version}".format(version=__version__), RNS.LOG_NOTICE)
-
+        RNS.log("WARNING: DEBUG of jlpoolen Fork 20251211_1301", RNS.LOG_WARNING)
+        
     if interactive: import code; code.interact(local=globals())
     else:
         while True: time.sleep(1)

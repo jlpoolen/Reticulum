@@ -212,6 +212,16 @@ class Packet:
                 else:
                     # In all other cases, we encrypt the packet
                     # with the destination's encryption method
+                    if RNS.trace_payloads:
+                        RNS.trace_payload(
+                            "TX payload to {dest}: len={length} bytes, context={ctx}, data={hex}".format(
+                                dest = self.destination,
+                                length = len(self.data) if self.data is not None else 0,
+                                ctx = self.context,
+                                hex = RNS.hexrep(self.data, delimit=False) if self.data is not None else "<none>",
+                            )
+                        )
+
                     self.ciphertext = self.destination.encrypt(self.data)
                     if hasattr(self.destination, "latest_ratchet_id"):
                         self.ratchet_id = self.destination.latest_ratchet_id

@@ -70,6 +70,7 @@ LOG_INFO     = 4
 LOG_VERBOSE  = 5
 LOG_DEBUG    = 6
 LOG_EXTREME  = 7
+LOG_TRACE_PAYLOAD = 8   # very noisy, payload-level tracing
 
 LOG_STDOUT   = 0x91
 LOG_FILE     = 0x92
@@ -84,6 +85,18 @@ logcall         = None
 logtimefmt      = "%Y-%m-%d %H:%M:%S"
 logtimefmt_p    = "%H:%M:%S.%f"
 compact_log_fmt = False
+
+# Payload tracing is *off* by default. It can be enabled by
+# setting RNS.trace_payloads = True at runtime, or via the
+# environment variable RNS_TRACE_PAYLOAD=1.
+trace_payloads = False
+
+_trace_env = os.environ.get("RNS_TRACE_PAYLOAD", "").strip().lower()
+if _trace_env not in ("", "0", "false", "no", "off"):
+    trace_payloads = True
+
+# For colour output on capable terminals
+_supports_color = sys.stdout.isatty()
 
 instance_random = random.Random()
 instance_random.seed(os.urandom(10))
@@ -109,6 +122,8 @@ def loglevelname(level):
         return "[Debug]   "
     if (level == LOG_EXTREME):
         return "[Extra]   "
+    if (level == LOG_TRACE_PAYLOAD):
+        return "[Trace]   "
     
     return "Unknown"
 
@@ -127,50 +142,84 @@ def precise_timestamp_str(time_s):
     return datetime.datetime.now().strftime(logtimefmt_p)[:-3]
 
 def log(msg, level=3, _override_destination = False, pt=False):
+    print("LOG CALL: level: ", level,"loglevel: ", loglevel, "logdest: ", logdest, 
+          "_override_destination: ",_override_destination, "pt: ", pt)
     if loglevel == LOG_NONE: return
     global _always_override_destination, compact_log_fmt
+    # Fast exit if logging is globally disabled and this is
+    # not a trace-payload message.
+    if level != LOG_TRACE_PAYLOAD and loglevel == LOG_NONE:
+        return
+
     msg = str(msg)
-    if loglevel >= level:
-        if pt:
-            logstring = "["+precise_timestamp_str(time.time())+"] "+loglevelname(level)+" "+msg
+    print(_msg := msg.rstrip("\n"))
+    # Decide if this message should be emitted.
+    if level == LOG_TRACE_PAYLOAD:
+        # For payload tracing we ignore loglevel and use
+        # the explicit trace_payloads flag instead.
+        if not trace_payloads:
+            return
+    else:
+        # Normal behaviour for all existing levels.
+        if loglevel < level:
+            return
+        
+    # At this point we *know* the message should be logged.
+    if pt:
+        logstring = "["+precise_timestamp_str(time.time())+"] "+loglevelname(level)+" "+msg
+    else:
+        if not compact_log_fmt:
+            logstring = "["+timestamp_str(time.time())+"] "+loglevelname(level)+" "+msg
         else:
-            if not compact_log_fmt:
-                logstring = "["+timestamp_str(time.time())+"] "+loglevelname(level)+" "+msg
+            logstring = "["+timestamp_str(time.time())+"] "+msg
+
+    with logging_lock:
+        if (logdest == LOG_STDOUT or _always_override_destination or _override_destination):
+            if not threading.main_thread().is_alive():
+                return
             else:
-                logstring = "["+timestamp_str(time.time())+"] "+msg
+                out = logstring
+                # Colourise trace-payload messages in orange if possible.
+                if _supports_color and level == LOG_TRACE_PAYLOAD:
+                    out = "\033[38;5;208m" + logstring + "\033[0m"
+                print(out)
 
-        with logging_lock:
-            if (logdest == LOG_STDOUT or _always_override_destination or _override_destination):
-                if not threading.main_thread().is_alive(): return
-                else: print(logstring)
-
-            elif (logdest == LOG_FILE and logfile != None):
-                try:
-                    file = open(logfile, "a")
-                    file.write(logstring+"\n")
-                    file.close()
-                    
-                    if os.path.getsize(logfile) > LOG_MAXSIZE:
-                        prevfile = logfile+".1"
-                        if os.path.isfile(prevfile):
-                            os.unlink(prevfile)
-                        os.rename(logfile, prevfile)
-
-                except Exception as e:
-                    _always_override_destination = True
-                    log("Exception occurred while writing log message to log file: "+str(e), LOG_CRITICAL)
-                    log("Dumping future log events to console!", LOG_CRITICAL)
-                    log(msg, level)
-
-            elif logdest == LOG_CALLBACK:
-                try:
-                    logcall(logstring)
-                except Exception as e:
-                    _always_override_destination = True
-                    log("Exception occurred while calling external log handler: "+str(e), LOG_CRITICAL)
-                    log("Dumping future log events to console!", LOG_CRITICAL)
-                    log(msg, level)
+        elif (logdest == LOG_FILE and logfile != None):
+            try:
+                file = open(logfile, "a")
+                file.write(logstring+"\n")
+                file.close()
                 
+                if os.path.getsize(logfile) > LOG_MAXSIZE:
+                    prevfile = logfile+".1"
+                    if os.path.isfile(prevfile):
+                        os.unlink(prevfile)
+                    os.rename(logfile, prevfile)
+
+            except Exception as e:
+                _always_override_destination = True
+                log("Exception occurred while writing log message to log file: "+str(e), LOG_CRITICAL)
+                log("Dumping future log events to console!", LOG_CRITICAL)
+                log(msg, level)
+
+        elif logdest == LOG_CALLBACK:
+            try:
+                logcall(logstring)
+            except Exception as e:
+                _always_override_destination = True
+                log("Exception occurred while calling external log handler: "+str(e), LOG_CRITICAL)
+                log("Dumping future log events to console!", LOG_CRITICAL)
+                log(msg, level)
+
+def trace_payload(msg, pt=False):
+    """
+    Convenience wrapper for payload-level tracing.
+
+    Respects RNS.trace_payloads and the RNS_TRACE_PAYLOAD
+    environment variable, and uses the LOG_TRACE_PAYLOAD
+    level with orange colouring on capable terminals.
+    """
+    log(msg, level=LOG_TRACE_PAYLOAD, _override_destination=False, pt=pt)            
 
 def rand():
     result = instance_random.random()
