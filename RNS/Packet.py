@@ -219,7 +219,7 @@ class Packet:
                                 length = len(self.data) if self.data is not None else 0,
                                 ctx = self.context,
                                 hex = RNS.hexrep(self.data, delimit=False) if self.data is not None else "<none>",
-                            )
+                            ), msg_color=RNS.ANSI_COLORS["orange"]
                         )
 
                     self.ciphertext = self.destination.encrypt(self.data)

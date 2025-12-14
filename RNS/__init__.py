@@ -35,6 +35,7 @@ import time
 import datetime
 import random
 import threading
+import inspect
 
 from ._version import __version__
 
@@ -127,6 +128,26 @@ def loglevelname(level):
     
     return "Unknown"
 
+# ANSI 256-color escape codes
+ANSI_COLORS = {
+    "reset":  "\033[0m",
+    "none":   "",
+
+    "black":  "\033[38;5;0m",
+    "red":    "\033[38;5;1m",
+    "green":  "\033[38;5;2m",
+    "yellow": "\033[38;5;3m",
+    "blue":   "\033[38;5;4m",
+    "magenta":"\033[38;5;5m",
+    "cyan":   "\033[38;5;6m",
+    "white":  "\033[38;5;7m",
+
+    "orange": "\033[38;5;208m",
+    "pink":   "\033[38;5;213m",
+    "purple": "\033[38;5;141m",
+    "gray":   "\033[38;5;244m",
+}
+
 def version():
     return __version__
 
@@ -141,9 +162,11 @@ def timestamp_str(time_s):
 def precise_timestamp_str(time_s):
     return datetime.datetime.now().strftime(logtimefmt_p)[:-3]
 
-def log(msg, level=3, _override_destination = False, pt=False):
-    print("LOG CALL: level: ", level,"loglevel: ", loglevel, "logdest: ", logdest, 
-          "_override_destination: ",_override_destination, "pt: ", pt)
+def log(msg, level=3, _override_destination = False, pt=False, color="none"):
+    
+    
+    #print("LOG CALL: level: ", level,"loglevel: ", loglevel, "logdest: ", logdest, 
+    #      "_override_destination: ",_override_destination, "pt: ", pt)
     if loglevel == LOG_NONE: return
     global _always_override_destination, compact_log_fmt
     # Fast exit if logging is globally disabled and this is
@@ -152,7 +175,7 @@ def log(msg, level=3, _override_destination = False, pt=False):
         return
 
     msg = str(msg)
-    print(_msg := msg.rstrip("\n"))
+    #print(_msg := msg.rstrip("\n")) # jlpoole
     # Decide if this message should be emitted.
     if level == LOG_TRACE_PAYLOAD:
         # For payload tracing we ignore loglevel and use
@@ -165,23 +188,28 @@ def log(msg, level=3, _override_destination = False, pt=False):
             return
         
     # At this point we *know* the message should be logged.
+    frame = inspect.currentframe().f_back.f_back
+    filename = os.path.basename(frame.f_code.co_filename)
+    trace = f"{filename}:{frame.f_code.co_name}:{frame.f_lineno}"
     if pt:
-        logstring = "["+precise_timestamp_str(time.time())+"] "+loglevelname(level)+" "+msg
+        logstring = "["+precise_timestamp_str(time.time())+"] "+trace+" "+loglevelname(level)+" "+msg
     else:
         if not compact_log_fmt:
-            logstring = "["+timestamp_str(time.time())+"] "+loglevelname(level)+" "+msg
+            logstring = "["+timestamp_str(time.time())+"] "+trace+" "+loglevelname(level)+" "+msg
         else:
-            logstring = "["+timestamp_str(time.time())+"] "+msg
+            logstring = "["+timestamp_str(time.time())+"] "+trace+" "+msg
 
     with logging_lock:
         if (logdest == LOG_STDOUT or _always_override_destination or _override_destination):
             if not threading.main_thread().is_alive():
                 return
             else:
+                
                 out = logstring
                 # Colourise trace-payload messages in orange if possible.
                 if _supports_color and level == LOG_TRACE_PAYLOAD:
-                    out = "\033[38;5;208m" + logstring + "\033[0m"
+                    out_color = color
+                    out = out_color + logstring + ANSI_COLORS["reset"]
                 print(out)
 
         elif (logdest == LOG_FILE and logfile != None):
@@ -211,15 +239,15 @@ def log(msg, level=3, _override_destination = False, pt=False):
                 log("Dumping future log events to console!", LOG_CRITICAL)
                 log(msg, level)
 
-def trace_payload(msg, pt=False):
+def trace_payload(msg, msg_color="none", pt=False):
     """
     Convenience wrapper for payload-level tracing.
 
     Respects RNS.trace_payloads and the RNS_TRACE_PAYLOAD
     environment variable, and uses the LOG_TRACE_PAYLOAD
-    level with orange colouring on capable terminals.
+    level with colouring on capable terminals.
     """
-    log(msg, level=LOG_TRACE_PAYLOAD, _override_destination=False, pt=pt)            
+    log(msg, level=LOG_TRACE_PAYLOAD, _override_destination=False, pt=pt, color=msg_color)       
 
 def rand():
     result = instance_random.random()

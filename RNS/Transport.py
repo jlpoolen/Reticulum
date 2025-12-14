@@ -827,10 +827,26 @@ class Transport:
                         masked_raw += bytes([byte])
                     i += 1
 
+                # Trace
+                if RNS.trace_payloads:
+                    hex_data = masked_raw.hex()
+                    length   = len(masked_raw)
+                    RNS.trace_payload(
+                        "TX (poast IFAC) payload len={} bytes, data={}".format(length, hex_data),
+                        msg_color=RNS.ANSI_COLORS["red"]
+                    )
                 # Send it
                 interface.process_outgoing(masked_raw)
 
             else:
+                # Trace
+                if RNS.trace_payloads:
+                    hex_data = raw.hex()
+                    length   = len(raw)
+                    RNS.trace_payload(
+                        "TX (no-IFAC) payload len={} bytes, data={}".format(length, hex_data),
+                        msg_color=RNS.ANSI_COLORS["pink"]
+                    )
                 interface.process_outgoing(raw)
 
         except Exception as e:
