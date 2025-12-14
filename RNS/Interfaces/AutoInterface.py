@@ -586,6 +586,18 @@ class AutoInterfacePeer(Interface):
                     if self.owner.outbound_udp_socket == None: self.owner.outbound_udp_socket = socket.socket(socket.AF_INET6, socket.SOCK_DGRAM)
                     if self.peer_addr == None: self.peer_addr = str(self.addr)+"%"+str(self.owner.interface_name_to_index(self.ifname))
                     if self.addr_info == None: self.addr_info = socket.getaddrinfo(self.peer_addr, self.owner.data_port, socket.AF_INET6, socket.SOCK_DGRAM)
+                    # ---- TRACE: final on-wire payload ----
+                    if RNS.trace_payloads:
+                        hex_data = data.hex()
+                        length   = len(data)
+                        RNS.trace_payload(
+                            # above "self.owner.outbound_udp_socket" and use of "socket.SOCK_DGRAM",
+                            # so we know this is UDP.  
+                            "TX (AutoInterface egress UDP sendto) payload len={} bytes, data={}".format(length, hex_data),
+                            msg_color=RNS.ANSI_COLORS["yellow"]
+                        )
+
+                    # ---- ACTUAL SEND ----
                     self.owner.outbound_udp_socket.sendto(data, self.addr_info[0][4])
                     self.txb += len(data)
                     self.owner.txb += len(data)

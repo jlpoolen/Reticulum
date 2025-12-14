@@ -129,6 +129,7 @@ def loglevelname(level):
     return "Unknown"
 
 # ANSI 256-color escape codes
+# https://gist.github.com/fnky/458719343aabd01cfb17a3a4f7296797
 ANSI_COLORS = {
     "reset":  "\033[0m",
     "none":   "",
@@ -136,13 +137,14 @@ ANSI_COLORS = {
     "black":  "\033[38;5;0m",
     "red":    "\033[38;5;1m",
     "green":  "\033[38;5;2m",
-    "yellow": "\033[38;5;3m",
+    "yellow": "\033[38;5;220m",
     "blue":   "\033[38;5;4m",
     "magenta":"\033[38;5;5m",
     "cyan":   "\033[38;5;6m",
     "white":  "\033[38;5;7m",
 
     "orange": "\033[38;5;208m",
+    "orange2":"\033[38;5;214m",
     "pink":   "\033[38;5;213m",
     "purple": "\033[38;5;141m",
     "gray":   "\033[38;5;244m",

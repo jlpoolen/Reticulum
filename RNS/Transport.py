@@ -832,7 +832,7 @@ class Transport:
                     hex_data = masked_raw.hex()
                     length   = len(masked_raw)
                     RNS.trace_payload(
-                        "TX (poast IFAC) payload len={} bytes, data={}".format(length, hex_data),
+                        "TX (post IFAC) payload len={} bytes, data={}".format(length, hex_data),
                         msg_color=RNS.ANSI_COLORS["red"]
                     )
                 # Send it
