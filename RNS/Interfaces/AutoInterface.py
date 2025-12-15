@@ -532,6 +532,13 @@ class AutoInterface(Interface):
             RNS.log(f"An error occurred while refreshing peer {addr} on {self}: {e}", RNS.LOG_ERROR)
 
     def process_incoming(self, data, addr=None):
+        # jlpoole added log below to confirm receipt of announcement from server
+        RNS.log(
+            f"AI.process_incoming: online={self.online}, addr={addr}, "
+            f"spawned={addr in self.spawned_interfaces if addr else None}, "
+            f"len={len(data)}",
+            RNS.LOG_NOTICE
+        )
         if self.online and addr in self.spawned_interfaces:
             self.spawned_interfaces[addr].process_incoming(data, addr)
 
@@ -562,6 +569,9 @@ class AutoInterfacePeer(Interface):
         return f"AutoInterfacePeer[{self.ifname}/{self.addr}]"
 
     def process_incoming(self, data, addr=None):
+        # 12/14/25 jlpoole insert
+        RNS.log(f"AIPeer.process_incoming: peer={self.addr} online={self.online} len={len(data)}", RNS.LOG_NOTICE)
+
         if self.online and self.owner.online:
             data_hash = RNS.Identity.full_hash(data)
             deque_hit = False

@@ -1165,6 +1165,12 @@ class Transport:
 
     @staticmethod
     def inbound(raw, interface=None):
+        # 12/14/25 jlpoole insert
+        RNS.log(
+            #f"INBOUND: len={len(raw)} if={interface}",
+            f"INBOUND: len={len(raw)}",
+            RNS.LOG_NOTICE
+        )
         # If interface access codes are enabled,
         # we must authenticate each packet.
         if len(raw) > 2:
@@ -1235,12 +1241,11 @@ class Transport:
             return
             
         Transport.jobs_locked = True
-        
         packet = RNS.Packet(None, raw)
         if not packet.unpack():
             Transport.jobs_locked = False
             return
-            
+
         packet.receiving_interface = interface
         packet.hops += 1
 
@@ -1482,18 +1487,51 @@ class Transport:
             # announces, queueing rebroadcasts of these, and removal
             # of queued announce rebroadcasts once handed to the next node.
             if packet.packet_type == RNS.Packet.ANNOUNCE:
+                # 12/14/25 jlpoole insert @ 1490
+                RNS.log("INBOUND [1491]: entering ANNOUNCE handler", RNS.LOG_NOTICE)
+
                 if interface != None and RNS.Identity.validate_announce(packet, only_validate_signature=True):
                     interface.received_announce()
 
                 if not packet.destination_hash in Transport.path_table:
+                    sil = interface.should_ingress_limit()
+
+                    # 12/14/25 jlpoole insert: do NOT ingress-limit announces that
+                    # satisfy an outstanding discovery request.
+                    #waiting_discovery = (packet.destination_hash in Transport.discovery_path_requests)
+                    recently_requested = (packet.destination_hash in Transport.path_requests)
+
+                    RNS.log(
+                        f"INBOUND [1504] announce: unknown dst; should_ingress_limit={sil}, waiting_discovery={recently_requested}",
+                        RNS.LOG_NOTICE
+                    )
+
+                    if sil and not recently_requested:
+                        RNS.log("INBOUND announce [1509]: HOLDING announce and RETURNING", RNS.LOG_NOTICE)
+                        interface.hold_announce(packet)
+                        Transport.jobs_locked = False
+                        return
+
+
                     # This is an unknown destination, and we'll apply
                     # potential ingress limiting. Already known
                     # destinations will have re-announces controlled
                     # by normal announce rate limiting.
-                    if interface.should_ingress_limit():
-                        interface.hold_announce(packet)
-                        Transport.jobs_locked = False
-                        return
+                    # if interface.should_ingress_limit():
+                    #     interface.hold_announce(packet)
+                    #     Transport.jobs_locked = False
+                    #     return
+                    if not packet.destination_hash in Transport.path_table:
+                        # Bypass ingress limiting if we recently requested this path.
+                        # This is necessary because path discovery relies on receiving
+                        # a first announce for an unknown destination.
+                        recently_requested = packet.destination_hash in Transport.path_requests
+
+                        if interface.should_ingress_limit() and not recently_requested:
+                            interface.hold_announce(packet)
+                            Transport.jobs_locked = False
+                            return
+
 
                 local_destination = next((d for d in Transport.destinations if d.hash == packet.destination_hash), None)
                 if local_destination == None and RNS.Identity.validate_announce(packet):
