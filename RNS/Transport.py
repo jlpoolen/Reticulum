@@ -1474,10 +1474,21 @@ class Transport:
                     # potential ingress limiting. Already known
                     # destinations will have re-announces controlled
                     # by normal announce rate limiting.
-                    if interface.should_ingress_limit():
-                        interface.hold_announce(packet)
-                        Transport.jobs_locked = False
-                        return
+                    # if interface.should_ingress_limit():
+                    #     interface.hold_announce(packet)
+                    #     Transport.jobs_locked = False
+                    #     return
+                    if not packet.destination_hash in Transport.path_table:
+                        # Bypass ingress limiting if we recently requested this path.
+                        # This is necessary because path discovery relies on receiving
+                        # a first announce for an unknown destination.
+                        recently_requested = packet.destination_hash in Transport.path_requests
+
+                        if interface.should_ingress_limit() and not recently_requested:
+                            interface.hold_announce(packet)
+                            Transport.jobs_locked = False
+                            return
+
 
                 local_destination = next((d for d in Transport.destinations if d.hash == packet.destination_hash), None)
                 if local_destination == None and RNS.Identity.validate_announce(packet):
